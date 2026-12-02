@@ -62,51 +62,94 @@ const initPostgresTables = async () => {
 
     CREATE TABLE IF NOT EXISTS splits (
       id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       description TEXT DEFAULT '',
+      is_archived BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE splits ALTER COLUMN user_id DROP NOT NULL;
+    ALTER TABLE splits ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE UNIQUE INDEX IF NOT EXISTS splits_global_unique_name ON splits (LOWER(TRIM(name))) WHERE user_id IS NULL;
 
     CREATE TABLE IF NOT EXISTS sessions (
       id TEXT PRIMARY KEY,
       split_id TEXT NOT NULL REFERENCES splits(id) ON DELETE CASCADE,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
+      is_archived BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE sessions ALTER COLUMN user_id DROP NOT NULL;
+    ALTER TABLE sessions ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;
 
     CREATE TABLE IF NOT EXISTS exercises (
       id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
+      muscle_group TEXT NOT NULL DEFAULT 'Lainnya',
+      is_archived BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
 
-    CREATE UNIQUE INDEX IF NOT EXISTS exercises_user_norm_idx
-      ON exercises (user_id, LOWER(TRIM(name)));
+    ALTER TABLE exercises ALTER COLUMN user_id DROP NOT NULL;
+    ALTER TABLE exercises ADD COLUMN IF NOT EXISTS muscle_group TEXT NOT NULL DEFAULT 'Lainnya';
+    ALTER TABLE exercises ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;
+    DROP INDEX IF EXISTS exercises_user_norm_idx;
+    CREATE UNIQUE INDEX IF NOT EXISTS exercises_global_unique_name
+      ON exercises (LOWER(TRIM(name))) WHERE user_id IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS exercises_user_active_unique_name
+      ON exercises (user_id, LOWER(TRIM(name))) WHERE user_id IS NOT NULL AND is_archived = FALSE;
 
     CREATE TABLE IF NOT EXISTS workouts (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+      split_id TEXT REFERENCES splits(id) ON DELETE RESTRICT,
+      session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE RESTRICT,
+      split_name_snapshot TEXT NOT NULL DEFAULT '',
+      session_name_snapshot TEXT NOT NULL DEFAULT '',
       date TEXT NOT NULL,
-      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      status TEXT NOT NULL DEFAULT 'completed',
+      started_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      completed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS split_id TEXT REFERENCES splits(id) ON DELETE RESTRICT;
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS split_name_snapshot TEXT NOT NULL DEFAULT '';
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS session_name_snapshot TEXT NOT NULL DEFAULT '';
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed';
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+    ALTER TABLE workouts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
 
     CREATE TABLE IF NOT EXISTS workout_exercises (
       id TEXT PRIMARY KEY,
       workout_id TEXT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
-      exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE
+      exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+      exercise_name_snapshot TEXT NOT NULL DEFAULT '',
+      exercise_order INTEGER NOT NULL DEFAULT 0
     );
+
+    ALTER TABLE workout_exercises ADD COLUMN IF NOT EXISTS exercise_name_snapshot TEXT NOT NULL DEFAULT '';
+    ALTER TABLE workout_exercises ADD COLUMN IF NOT EXISTS exercise_order INTEGER NOT NULL DEFAULT 0;
 
     CREATE TABLE IF NOT EXISTS workout_sets (
       id TEXT PRIMARY KEY,
       workout_exercise_id TEXT NOT NULL REFERENCES workout_exercises(id) ON DELETE CASCADE,
       set_number INTEGER NOT NULL,
       weight NUMERIC(6,2) NOT NULL,
-      reps INTEGER NOT NULL
+      reps INTEGER NOT NULL,
+      is_completed BOOLEAN NOT NULL DEFAULT TRUE
     );
+
+    ALTER TABLE workout_sets ADD COLUMN IF NOT EXISTS is_completed BOOLEAN NOT NULL DEFAULT TRUE;
+
+    CREATE INDEX IF NOT EXISTS idx_workouts_user_date ON workouts(user_id, date DESC);
+    CREATE INDEX IF NOT EXISTS idx_we_exercise_workout ON workout_exercises(exercise_id, workout_id);
   `;
   await pgPool.query(schema);
 };

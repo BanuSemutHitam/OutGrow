@@ -4,9 +4,11 @@
   "description": "",
   "main": "backend/server.js",
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node --watch backend/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node scripts/start-dev.js",
+    "start:backend": "node backend/server.js",
+    "start:frontend": "node frontend/server.js",
+    "dev": "node scripts/start-dev.js --watch",
+    "test": "node --test"
   },
   "repository": {
     "type": "git",

@@ -3,13 +3,20 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const { initDb } = require('./src/config/db');
+const { seedGlobalDefaults } = require('./src/utils/seedGlobalDefaults');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+app.use(cors({
+  origin: process.env.FRONTEND_URL || true,
+  credentials: true
+}));
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '..', 'frontend')));
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', service: 'outgrow-backend', port: PORT });
+});
 
 app.use('/api/auth', require('./src/routes/auth'));
 app.use('/api/users', require('./src/routes/users'));
@@ -19,13 +26,10 @@ app.use('/api/exercises', require('./src/routes/exercises'));
 app.use('/api/workouts', require('./src/routes/workouts'));
 app.use('/api', require('./src/routes/progress'));
 
-app.get('/{*splat}', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'frontend', 'index.html'));
-});
-
 const start = async () => {
   await initDb();
-  app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+  await seedGlobalDefaults();
+  app.listen(PORT, () => console.log(`Backend API running on http://localhost:${PORT}`));
 };
 
 start();

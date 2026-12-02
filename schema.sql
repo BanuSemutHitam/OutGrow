@@ -1,83 +1,101 @@
 -- ============================================================
--- GYM PERFORMANCE TRACKING SYSTEM - DATABASE SCHEMA
+-- OUTGROW - GYM PERFORMANCE TRACKING SYSTEM DATABASE SCHEMA
 -- PostgreSQL / Supabase
 -- ============================================================
 
 -- USERS
-create table if not exists users (
-  id uuid primary key default gen_random_uuid(),
-  username text unique not null,
-  password_hash text not null,
-  name text not null,
-  created_at timestamptz default now()
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  name TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- Username unique tanpa membedakan huruf besar/kecil.
-create unique index if not exists users_username_normalized
-  on users (lower(trim(username)));
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_normalized
+  ON users (LOWER(TRIM(username)));
 
--- SPLITS
-create table if not exists splits (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references users(id) on delete cascade,
-  name text not null,
-  description text default '',
-  created_at timestamptz default now()
+-- SPLITS (user_id NULL = Global Default, user_id NOT NULL = Custom User)
+CREATE TABLE IF NOT EXISTS splits (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- SESSIONS
-create table if not exists sessions (
-  id uuid primary key default gen_random_uuid(),
-  split_id uuid not null references splits(id) on delete cascade,
-  user_id uuid not null references users(id) on delete cascade,
-  name text not null,
-  created_at timestamptz default now()
+CREATE UNIQUE INDEX IF NOT EXISTS splits_global_unique_name
+  ON splits (LOWER(TRIM(name))) WHERE user_id IS NULL;
+
+-- SESSIONS (user_id NULL = Global Default, user_id NOT NULL = Custom User)
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  split_id TEXT NOT NULL REFERENCES splits(id) ON DELETE CASCADE,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- EXERCISES
-create table if not exists exercises (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references users(id) on delete cascade,
-  name text not null,
-  created_at timestamptz default now()
+-- EXERCISES (user_id NULL = Global Default, user_id NOT NULL = Custom User)
+CREATE TABLE IF NOT EXISTS exercises (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  muscle_group TEXT NOT NULL DEFAULT 'Lainnya',
+  is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- prevent duplicate exercise names per user (case + whitespace insensitive)
-create unique index if not exists exercises_user_normalized_name
-  on exercises (user_id, lower(trim(name)));
+CREATE UNIQUE INDEX IF NOT EXISTS exercises_global_unique_name
+  ON exercises (LOWER(TRIM(name))) WHERE user_id IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS exercises_user_active_unique_name
+  ON exercises (user_id, LOWER(TRIM(name))) WHERE user_id IS NOT NULL AND is_archived = FALSE;
 
 -- WORKOUTS (actual performed workout on a date)
-create table if not exists workouts (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references users(id) on delete cascade,
-  session_id uuid not null references sessions(id) on delete cascade,
-  date date not null,
-  created_at timestamptz default now()
+CREATE TABLE IF NOT EXISTS workouts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  split_id TEXT REFERENCES splits(id) ON DELETE RESTRICT,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE RESTRICT,
+  split_name_snapshot TEXT NOT NULL DEFAULT '',
+  session_name_snapshot TEXT NOT NULL DEFAULT '',
+  date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'completed',
+  started_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  completed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- WORKOUT_EXERCISES (junction: workout <-> exercise)
-create table if not exists workout_exercises (
-  id uuid primary key default gen_random_uuid(),
-  workout_id uuid not null references workouts(id) on delete cascade,
-  exercise_id uuid not null references exercises(id) on delete cascade
+-- WORKOUT_EXERCISES (actual exercises performed in a workout)
+CREATE TABLE IF NOT EXISTS workout_exercises (
+  id TEXT PRIMARY KEY,
+  workout_id TEXT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE RESTRICT,
+  exercise_name_snapshot TEXT NOT NULL DEFAULT '',
+  exercise_order INTEGER NOT NULL DEFAULT 0
 );
 
--- SETS (weight x reps)
-create table if not exists workout_sets (
-  id uuid primary key default gen_random_uuid(),
-  workout_exercise_id uuid not null references workout_exercises(id) on delete cascade,
-  set_number int not null,
-  weight numeric(6,2) not null check (weight >= 0),
-  reps int not null check (reps >= 0)
+-- WORKOUT_SETS (weight x reps)
+CREATE TABLE IF NOT EXISTS workout_sets (
+  id TEXT PRIMARY KEY,
+  workout_exercise_id TEXT NOT NULL REFERENCES workout_exercises(id) ON DELETE CASCADE,
+  set_number INTEGER NOT NULL,
+  weight NUMERIC(6,2) NOT NULL CHECK (weight >= 0),
+  reps INTEGER NOT NULL CHECK (reps >= 1),
+  is_completed BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- indexes for common lookups
-create index if not exists idx_splits_user on splits(user_id);
-create index if not exists idx_sessions_split on sessions(split_id);
-create index if not exists idx_sessions_user on sessions(user_id);
-create index if not exists idx_exercises_user on exercises(user_id);
-create index if not exists idx_workouts_user on workouts(user_id);
-create index if not exists idx_workouts_session on workouts(session_id);
-create index if not exists idx_we_workout on workout_exercises(workout_id);
-create index if not exists idx_we_exercise on workout_exercises(exercise_id);
-create index if not exists idx_ws_we on workout_sets(workout_exercise_id);
+-- INDEXES
+CREATE INDEX IF NOT EXISTS idx_splits_user ON splits(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_split ON sessions(split_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_exercises_user ON exercises(user_id);
+CREATE INDEX IF NOT EXISTS idx_workouts_user_date ON workouts(user_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_workouts_session ON workouts(session_id);
+CREATE INDEX IF NOT EXISTS idx_we_workout ON workout_exercises(workout_id);
+CREATE INDEX IF NOT EXISTS idx_we_exercise_workout ON workout_exercises(exercise_id, workout_id);
+CREATE INDEX IF NOT EXISTS idx_ws_we ON workout_sets(workout_exercise_id);

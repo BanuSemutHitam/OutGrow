@@ -95,7 +95,7 @@
           <span class="material-symbols-outlined">edit_square</span> Catat Latihan
         </a>
         <a href="#splits" class="nav-link" data-view="splits">
-          <span class="material-symbols-outlined">splitscreen</span> Program Latihan
+          <span class="material-symbols-outlined">splitscreen</span> Split &amp; Sesi
         </a>
         <a href="#exercises" class="nav-link" data-view="exercises">
           <span class="material-symbols-outlined">fitness_center</span> Daftar Latihan
@@ -136,6 +136,13 @@
       <div class="content-body">
         <!-- VIEW: DASHBOARD -->
         <section id="view-dashboard" class="view-section active">
+          <div id="dash-workout-cta" class="dash-cta-banner mb-4">
+            <div>
+              <span class="helper-text" id="dash-cta-sub">Siap berlatih hari ini?</span>
+              <h3 id="dash-cta-title">Mulai Sesi Latihan Baru</h3>
+            </div>
+            <button class="btn btn-primary btn-lg" id="dash-cta-btn">+ Mulai Latihan</button>
+          </div>
           <div class="stats-grid">
             <div class="stat-card">
               <div class="stat-label">Total Sesi Latihan</div>
@@ -184,42 +191,78 @@
           </div>
         </section>
 
-        <!-- VIEW: LOG WORKOUT -->
+        <!-- VIEW: LOG WORKOUT (GYM-FIRST LIVE WORKOUT COMPANION) -->
         <section id="view-log-workout" class="view-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Catat Sesi Latihan Baru</h3>
+          <!-- Sub-view A: 2-Tap Start (Pick Split -> Pick Session) -->
+          <div id="log-start-panel" class="card">
+            <div class="card-header flex-between">
+              <h3>Mulai Latihan</h3>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div class="mode-toggle-group" id="log-mode-toggle">
+                  <button type="button" class="mode-toggle-btn active" data-log-mode="live">⚡ Latihan Langsung</button>
+                  <button type="button" class="mode-toggle-btn" data-log-mode="manual">📝 Catat Latihan Lalu</button>
+                </div>
+                <input type="date" id="log-date" style="padding:6px 10px;">
+              </div>
             </div>
             <div class="card-body">
-              <form id="workout-log-form">
-                <div class="form-row">
-                  <div class="form-group flex-1">
-                    <label for="log-date">Tanggal Latihan</label>
-                    <input type="date" id="log-date" required>
+              <div class="grid-2col">
+                <div class="selector-panel">
+                  <div class="selector-panel-head">
+                    <h4>1. Pilih Split</h4>
+                    <button type="button" class="btn btn-secondary btn-xs" id="log-quick-add-split-btn">+ Split Custom</button>
                   </div>
-                  <div class="form-group flex-1">
-                    <label for="log-session-select">Sesi Latihan</label>
-                    <select id="log-session-select" required>
-                      <option value="">-- Pilih Sesi Latihan --</option>
-                    </select>
-                  </div>
+                  <input type="search" id="log-split-search" class="search-input" placeholder="Cari split...">
+                  <div id="log-split-list" class="selectable-list"></div>
                 </div>
 
-                <div class="workout-exercises-section">
-                  <div class="section-title-bar">
-                    <h4>Daftar Gerakan Dilakukan</h4>
-                    <button type="button" class="btn btn-secondary btn-sm" id="add-exercise-to-log-btn">+ Tambah Gerakan</button>
+                <div class="selector-panel">
+                  <div class="selector-panel-head">
+                    <h4>2. Pilih Session</h4>
+                    <button type="button" class="btn btn-secondary btn-xs" id="log-quick-add-session-btn" disabled>+ Session Custom</button>
                   </div>
-
-                  <div id="logged-exercises-container" class="logged-exercises-list">
-                    <!-- Dynamic exercises and sets inserted here -->
+                  <input type="search" id="log-session-search" class="search-input" placeholder="Cari session..." disabled>
+                  <div id="log-session-list" class="selectable-list">
+                    <div class="empty-state">Pilih Split di sebelah untuk langsung memulai sesi.</div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
 
-                <div class="form-actions">
-                  <button type="submit" class="btn btn-primary btn-lg">Simpan Latihan</button>
+          <!-- Sub-view B: Active Workout -->
+          <div id="log-active-panel" style="display: none;">
+            <div class="active-workout-bar">
+              <div>
+                <div class="active-workout-title" id="active-workout-title">Push • Push Pull Legs</div>
+                <div class="active-workout-meta">
+                  <input type="date" id="active-workout-date" class="inline-date-input">
                 </div>
-              </form>
+              </div>
+              <div class="active-workout-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="discard-active-btn">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm" id="finish-workout-btn">SELESAI</button>
+              </div>
+            </div>
+
+            <div id="active-exercises-container" class="active-exercises-stack"></div>
+
+            <div class="add-exercise-bar">
+              <button type="button" class="btn btn-primary btn-block" id="open-exercise-picker-btn">+ Tambah Gerakan</button>
+            </div>
+          </div>
+
+          <!-- Sub-view C: Workout Summary -->
+          <div id="log-summary-panel" class="card" style="display: none;">
+            <div class="card-header">
+              <h3 id="summary-heading">Ringkasan Latihan</h3>
+            </div>
+            <div class="card-body">
+              <div id="log-review-summary" class="review-summary-box"></div>
+              <div class="step-footer flex-between">
+                <button type="button" class="btn btn-secondary" id="back-to-active-btn">← Kembali Edit</button>
+                <button type="button" class="btn btn-primary btn-lg" id="save-workout-btn">Simpan &amp; Selesai</button>
+              </div>
             </div>
           </div>
         </section>
@@ -227,8 +270,9 @@
         <!-- VIEW: HISTORY -->
         <section id="view-history" class="view-section">
           <div class="card">
-            <div class="card-header">
+            <div class="card-header flex-between">
               <h3>Riwayat Latihan</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="history-backdate-btn">+ Catat Latihan Lalu</button>
             </div>
             <div class="card-body">
               <div id="history-list" class="history-grid"></div>
@@ -286,10 +330,11 @@
         <section id="view-splits" class="view-section">
           <div class="card">
             <div class="card-header flex-between">
-              <h3>Program Latihan & Sesi</h3>
-              <button class="btn btn-primary btn-sm" id="create-split-modal-btn">+ Program Baru</button>
+              <h3>Split &amp; Sesi Latihan</h3>
+              <button class="btn btn-primary btn-sm" id="create-split-modal-btn">+ Split Custom</button>
             </div>
             <div class="card-body">
+              <input type="search" id="split-search-input" class="search-input" placeholder="Cari split atau sesi berdasarkan nama...">
               <div id="splits-list" class="splits-container"></div>
             </div>
           </div>
@@ -299,11 +344,13 @@
         <section id="view-exercises" class="view-section">
           <div class="card">
             <div class="card-header flex-between">
-              <h3>Daftar Latihan</h3>
-              <button class="btn btn-primary btn-sm" id="add-exercise-modal-btn">+ Tambah Latihan</button>
+              <h3>Daftar Latihan (Exercise Library)</h3>
+              <button class="btn btn-primary btn-sm" id="add-exercise-modal-btn">+ Latihan Custom</button>
             </div>
             <div class="card-body">
-              <p class="helper-text mb-3">Nama latihan dinormalisasi secara otomatis untuk mencegah duplikasi huruf besar/kecil atau spasi.</p>
+              <p class="helper-text mb-3">Latihan Default tersedia untuk semua pengguna. Anda dapat menambahkan latihan custom milik Anda sendiri.</p>
+              <input type="search" id="exercise-search-input" class="search-input" placeholder="Cari gerakan latihan...">
+              <div id="exercise-muscle-filters" class="muscle-filter-pills mb-3"></div>
               <div id="exercises-list" class="exercise-grid"></div>
             </div>
           </div>
@@ -357,6 +404,7 @@
       <div class="modal-body" id="modal-workout-content"></div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('workout-detail-modal')">Tutup</button>
+        <button class="btn btn-primary" id="modal-edit-workout-btn">Edit Latihan</button>
         <button class="btn btn-danger" id="modal-delete-workout-btn">Hapus Latihan</button>
       </div>
     </div>
@@ -427,12 +475,46 @@
             <label for="exercise-name">Nama Latihan</label>
             <input type="text" id="exercise-name" required placeholder="Contoh: Incline Dumbbell Press">
           </div>
+          <div class="form-group">
+            <label for="exercise-muscle">Kelompok Otot</label>
+            <select id="exercise-muscle">
+              <option value="Dada">Dada</option>
+              <option value="Punggung">Punggung</option>
+              <option value="Bahu">Bahu</option>
+              <option value="Lengan">Lengan</option>
+              <option value="Kaki">Kaki</option>
+              <option value="Core">Core</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('exercise-modal')">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan Latihan</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add-As-You-Go Exercise Picker (During Active Workout) -->
+  <div id="exercise-picker-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal-box" style="width:min(640px,100%);">
+      <div class="modal-header">
+        <h3>Tambah Gerakan ke Latihan</h3>
+        <button class="modal-close" onclick="closeModal('exercise-picker-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input type="search" id="picker-exercise-search" class="search-input" style="margin-bottom:0;" placeholder="Cari gerakan...">
+          <button type="button" class="btn btn-secondary btn-sm" id="picker-new-exercise-btn" style="white-space:nowrap;">+ Baru</button>
+        </div>
+        <div id="picker-muscle-filters" class="muscle-filter-pills mb-3"></div>
+        <div id="picker-exercise-list" class="selectable-list" style="max-height:320px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('exercise-picker-modal')">Batal</button>
+        <button type="button" class="btn btn-primary" id="confirm-add-exercises-btn">Tambahkan (<span id="picker-selected-count">0</span>)</button>
+      </div>
     </div>
   </div>
 
